@@ -1,0 +1,25 @@
+name: Update NAVs
+on:
+  schedule:
+    - cron: "17 19 * * 1-5"   # 00:47 India time, after NAVs are published
+    - cron: "17 3 * * 2-6"    # catch-up run next morning
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  nav:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download AMFI NAV file
+        run: |
+          curl -fsSL --retry 3 --max-time 120 -o new.txt https://portal.amfiindia.com/spages/NAVAll.txt
+          grep -q "Scheme Code;" new.txt
+          test "$(wc -l < new.txt)" -gt 5000
+          mv new.txt NAVAll.txt
+      - name: Save if changed
+        run: |
+          git config user.name "nav-bot"
+          git config user.email "nav-bot@users.noreply.github.com"
+          git add NAVAll.txt
+          git diff --cached --quiet || (git commit -m "NAV update" && git push)
